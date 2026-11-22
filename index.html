@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portail Pharmacie (Comptoir PC) - Le Projet Final</title>
+    <style>
+        :root {
+            --pharma: #0284c7;
+            --pharma-dark: #0369a1;
+            --primary: #0f766e;
+            --courier: #d97706;
+            --success: #16a34a;
+            --danger: #dc2626;
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #e2e8f0;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+        body { background: var(--bg); color: var(--text); min-height: 100vh; }
+
+        .auth-screen {
+            min-height: 100vh; display: flex; align-items: center; justify-content: center;
+            padding: 24px; background: linear-gradient(135deg, #0c4a6e, #0284c7);
+        }
+        .auth-card {
+            background: white; width: 100%; max-width: 480px; border-radius: 22px; padding: 28px;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.4); max-height: 92vh; overflow-y: auto;
+        }
+        .auth-card h1 { font-size: 1.3rem; color: var(--pharma-dark); margin-bottom: 6px; }
+        .auth-card p { font-size: 0.83rem; color: var(--muted); margin-bottom: 16px; }
+
+        label { display: block; font-size: 0.74rem; font-weight: 700; color: var(--muted); text-transform: uppercase; margin: 10px 0 5px; }
+        input, select {
+            width: 100%; padding: 10px 13px; border: 1.5px solid var(--border); border-radius: 11px;
+            font-size: 0.88rem; background: #f8fafc; color: var(--text);
+        }
+        input:focus, select:focus { outline: none; border-color: var(--pharma); background: white; }
+
+        .btn {
+            border: none; border-radius: 12px; padding: 11px 16px; font-size: 0.84rem; font-weight: 700;
+            cursor: pointer; color: white; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        }
+        .btn-pharma { background: var(--pharma); width: 100%; margin-top: 14px; }
+        .btn-pharma:hover { background: var(--pharma-dark); }
+        .btn-courier { background: var(--courier); }
+        .btn-success { background: var(--success); }
+        .btn-danger { background: var(--danger); }
+        .btn-neutral { background: #334155; }
+
+        .desktop-app { display: none; min-height: 100vh; }
+        .desktop-app.active { display: grid; grid-template-columns: 260px 1fr; }
+
+        .sidebar {
+            background: linear-gradient(180deg, #0c4a6e, #0369a1); color: white; padding: 22px 16px;
+            display: flex; flex-direction: column; justify-content: space-between;
+        }
+        .sidebar h2 { font-size: 1.15rem; font-weight: 800; margin-bottom: 4px; }
+        .sidebar small { color: #bae6fd; font-size: 0.76rem; display: block; margin-bottom: 20px; }
+        .nav-menu { display: flex; flex-direction: column; gap: 8px; }
+        .nav-btn {
+            background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: white;
+            padding: 12px 14px; border-radius: 12px; text-align: left; font-size: 0.86rem; font-weight: 700; cursor: pointer;
+        }
+        .nav-btn.active { background: white; color: var(--pharma-dark); }
+
+        .main-area { padding: 24px; max-width: 1280px; width: 100%; }
+        .topbar {
+            background: white; border-radius: 18px; padding: 16px 20px; border: 1px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px;
+        }
+
+        .section { display: none; }
+        .section.active { display: block; }
+
+        .card {
+            background: white; border-radius: 18px; padding: 20px; border: 1px solid var(--border);
+            margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+        }
+        .card h3 { font-size: 1.02rem; color: var(--pharma-dark); margin-bottom: 12px; }
+
+        .legend-bar { display: flex; flex-wrap: wrap; gap: 14px; background: #f8fafc; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 16px; font-size: 0.78rem; font-weight: 600; }
+        .legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+
+        .tables-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+        .client-table-card { border-radius: 16px; padding: 16px; border: 2px solid; cursor: pointer; transition: transform 0.15s; }
+        .client-table-card:hover { transform: translateY(-2px); }
+        .table-orange { background: #fff7ed; border-color: #f97316; color: #7c2d12; }
+        .table-jaune { background: #fefce8; border-color: #eab308; color: #713f12; }
+        .table-green { background: #f0fdf4; border-color: #22c55e; color: #14532d; }
+
+        .table-workspace-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+        @media (max-width: 900px) { .desktop-app.active { grid-template-columns: 1fr; } .table-workspace-grid { grid-template-columns: 1fr; } }
+
+        .chat-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-top: 10px; }
+        .chat-messages { max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+        .chat-msg { padding: 8px 12px; border-radius: 12px; font-size: 0.82rem; max-width: 85%; }
+        .chat-msg.client { background: #ccfbf1; color: #115e59; align-self: flex-end; }
+        .chat-msg.pharma { background: #e0f2fe; color: #075985; align-self: flex-start; }
+        .chat-input-row { display: flex; gap: 8px; }
+
+        .stock-table-container { width: 100%; overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); }
+        .pro-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; text-align: left; }
+        .pro-table th { background: #f1f5f9; color: var(--muted); padding: 11px 10px; font-weight: 700; text-transform: uppercase; border-bottom: 1px solid var(--border); }
+        .pro-table td { padding: 10px; border-bottom: 1px solid #f1f5f9; }
+
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+        .badge-blue { background: #e0f2fe; color: #0369a1; }
+        .badge-ok { background: #dcfce7; color: #166534; }
+        .badge-danger { background: #fee2e2; color: #991b1b; }
+        .badge-garde { background: #fef3c7; color: #92400e; }
+
+        .csv-mapping-box { background: #f0fdfa; border: 2px dashed var(--primary); padding: 16px; border-radius: 14px; margin-top: 12px; display: none; }
+        .csv-preview-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; margin-top: 10px; background: white; }
+        .csv-preview-table th, .csv-preview-table td { border: 1px solid var(--border); padding: 6px; }
+
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(15,23,42,0.75); display: none;
+            align-items: center; justify-content: center; z-index: 999; padding: 16px;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-box { background: white; border-radius: 20px; padding: 22px; width: 100%; max-width: 400px; }
+    </style>
+</head>
+<body>
+
+<div id="pharma-auth-screen" class="auth-screen">
+    <div id="view-login" class="auth-card">
+        <h1>🏥 Portail Comptoir Pharmacie</h1>
+        <p>Espace ordinateur connecté en temps réel avec l'application Patient, les Livreurs et l'Administration.</p>
+        <label>Identifiant Officine</label>
+        <input type="text" id="pha-login-id" placeholder="Ex: pharma_guezo">
+        <label>Mot de passe</label>
+        <input type="password" id="pha-login-pass" placeholder="••••••••">
+        <button type="button" class="btn btn-pharma" onclick="connexionPharmacie()">Ouvrir mon comptoir</button>
+        <p style="text-align:center; margin-top:14px;">
+            Nouvelle pharmacie ? <span style="color:var(--pharma-dark); font-weight:700; cursor:pointer; text-decoration:underline;" onclick="basculerAuth('register')">Faire une demande d'ouverture à l'Admin</span>
+        </p>
+    </div>
+
+    <div id="view-register" class="auth-card" style="display:none;">
+        <h1>🏢 Demande d'Ouverture d'Officine</h1>
+        <p>Votre dossier sera transmis directement au portail Administrateur pour validation.</p>
+        <label>Numéro IFU *</label><input type="text" id="pha-req-ifu" placeholder="Ex: 3202100000000">
+        <label>Registre de Commerce (RCCM) *</label><input type="text" id="pha-req-rccm" placeholder="Ex: RB/COT/21 A 00000">
+        <label>Nom de la Pharmacie *</label><input type="text" id="pha-req-nom" placeholder="Pharmacie Sainte Rita">
+        <label>Quartier / Ville au Bénin *</label><input type="text" id="pha-req-quartier" placeholder="Cotonou">
+        <label>Nom du Propriétaire *</label><input type="text" id="pha-req-proprio" placeholder="Dr Jean Dupont">
+        <label>Email du Propriétaire *</label><input type="email" id="pha-req-mail" placeholder="contact@pharmacie.bj">
+        <label>Téléphone *</label><input type="tel" id="pha-req-tel" placeholder="01 66 53 93 35">
+        <label>Mode de paiement utilisé *</label>
+        <select id="pha-req-paiement">
+            <option value="Mobile Money">Mobile Money</option>
+            <option value="Virement bancaire">Virement bancaire</option>
+            <option value="Espèces">Espèces</option>
+            <option value="Carte bancaire">Carte bancaire</option>
+        </select>
+        <label>Identifiant souhaité *</label><input type="text" id="pha-req-id" placeholder="pharma_rita">
+        <label>Mot de passe *</label><input type="password" id="pha-req-pass" placeholder="••••••••">
+        <button type="button" class="btn btn-pharma" onclick="soumettreDemandePharmacie()">📤 Envoyer la demande à l'Admin</button>
+        <p style="text-align:center; margin-top:14px;">
+            Déjà enregistrée ? <span style="color:var(--pharma-dark); font-weight:700; cursor:pointer; text-decoration:underline;" onclick="basculerAuth('login')">Se connecter</span>
+        </p>
+    </div>
+</div>
+
+<div id="pharma-desktop-app" class="desktop-app">
+    <aside class="sidebar">
+        <div>
+            <h2 id="sidebar-pharma-nom">🏥 Officine</h2>
+            <small id="sidebar-pharma-quartier">Comptoir connecté</small>
+            <div class="nav-menu">
+                <button type="button" class="nav-btn active" onclick="changerOngletPharma('sec-tables', 0)">🖥️ Tables Clients (<span id="nav-count-tables">0</span>)</button>
+                <button type="button" class="nav-btn" onclick="changerOngletPharma('sec-stocks', 1)">📦 Gestion des Stocks</button>
+                <button type="button" class="nav-btn" onclick="changerOngletPharma('sec-abonnement', 2)">💳 Abonnement & Garde</button>
+            </div>
+        </div>
+        <button type="button" class="btn btn-danger" onclick="deconnexionPharmacie()">🚪 Déconnexion</button>
+    </aside>
+
+    <main class="main-area">
+        <div class="topbar">
+            <div>
+                <strong style="font-size:1.05rem;" id="topbar-pharma-title">Comptoir Pharmaceutique</strong><br>
+                <small style="color:var(--muted);">Synchronisé en temps réel avec les patients, les livreurs et l'administration</small>
+            </div>
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                <button type="button" id="btn-toggle-garde" class="btn btn-neutral" onclick="basculerStatutGarde()">🌙 Statut Garde : Non</button>
+                <button type="button" class="btn btn-neutral" onclick="rafraichirDepuisStorage()">🔄 Actualiser</button>
+            </div>
+        </div>
+
+        <!-- 1. TABLES CLIENTS -->
+        <div id="sec-tables" class="section active">
+            <div id="tables-overview-view" class="card">
+                <h3>🖥️ Commandes & Tables Clients Actives (<span id="compteur-tables">0</span>)</h3>
+                <div class="legend-bar">
+                    <span><i class="legend-dot" style="background:#f97316;"></i>Orange : Devis / Ordonnance à vérifier</span>
+                    <span><i class="legend-dot" style="background:#eab308;"></i>Jaune : Validé par client (Prêt à préparer / envoyer au livreur)</span>
+                    <span><i class="legend-dot" style="background:#22c55e;"></i>Vert : Colis confié au livreur</span>
+                </div>
+                <div class="tables-grid" id="pha-tables-grid"></div>
+            </div>
+
+            <div id="table-inside-view" style="display:none;">
+                <button type="button" class="btn btn-neutral" style="margin-bottom:14px;" onclick="retourVueGlobaleTables()">← Retour à toutes les tables</button>
+                <div class="card">
+                    <h3 id="detail-table-titre">Table Client</h3>
+                    <div class="table-workspace-grid">
+                        <div>
+                            <div id="detail-table-infos" style="font-size:0.84rem; line-height:1.55; background:#f8fafc; padding:14px; border-radius:12px; border:1px solid var(--border); margin-bottom:12px;"></div>
+                            <div class="chat-box">
+                                <strong style="font-size:0.82rem; color:var(--pharma-dark);">💬 Discussion en direct avec le patient :</strong>
+                                <div class="chat-messages" id="pharma-chat-messages" style="margin-top:8px;"></div>
+                                <div class="chat-input-row">
+                                    <input type="text" id="pharma-chat-input" placeholder="Répondre, informer sur ordonnance ou rupture...">
+                                    <button type="button" class="btn" style="background:var(--pharma);" onclick="envoyerMessageChat()">Envoyer</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="background:#f8fafc; padding:16px; border-radius:14px; border:1px solid var(--border);">
+                            <strong style="font-size:0.88rem; color:var(--pharma-dark);">💲 Devis & Préparation du Colis :</strong>
+                            <div id="pharma-auto-quote-box" style="margin:10px 0;"></div>
+
+                            <div style="display:grid; grid-template-columns:2fr 1fr auto; gap:6px; margin-top:8px;">
+                                <input type="text" id="table-add-nom" placeholder="Médicament du devis">
+                                <input type="number" id="table-add-prix" placeholder="Prix F">
+                                <button type="button" class="btn" style="background:var(--pharma);" onclick="ajouterMedicamentDansTable()">+</button>
+                            </div>
+
+                            <label>Commentaire / Substitut / Motif :</label>
+                            <input type="text" id="pharma-comment-substitut" placeholder="Ex: Vendu sous ordonnance, en rupture ou substitut...">
+
+                            <div style="display:flex; flex-direction:column; gap:10px; margin-top:14px;">
+                                <button type="button" class="btn" style="background:var(--pharma);" onclick="envoyerDevisAutomatiqueAuClient()">
+                                    📤 Envoyer / Mettre à jour le devis au patient
+                                </button>
+
+                                <button type="button" class="btn btn-danger" onclick="rejeterOrdonnanceTable()">
+                                    🚫 Rejeter l'ordonnance (Signature / Cachet non visible)
+                                </button>
+
+                                <button type="button" id="btn-envoyer-colis-livreur" class="btn btn-courier" onclick="envoyerColisAuLivreur()">
+                                    📦 Envoyer le colis au livreur
+                                </button>
+
+                                <button type="button" class="btn btn-neutral" onclick="fermerTableClient()">
+                                    🔒 Clôturer la Table
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. GESTION DES STOCKS -->
+        <div id="sec-stocks" class="section">
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                    <h3 style="margin:0;">📋 Inventaire & Réapprovisionnement</h3>
+                    <span class="badge badge-blue" id="total-produits-badge">0 produits</span>
+                </div>
+
+                <div style="display:grid; grid-template-columns:2fr 1fr; gap:10px; margin-bottom:12px;">
+                    <input type="text" id="search-stock-input" placeholder="🔍 Rechercher un médicament..." oninput="filtrerInventaireStock()">
+                    <select id="filter-type-select" onchange="filtrerInventaireStock()">
+                        <option value="">Tous les types</option>
+                        <option value="Médicaments">Médicaments</option>
+                        <option value="Huiles">Huiles</option>
+                        <option value="Savons">Savons</option>
+                        <option value="Sérums">Sérums</option>
+                        <option value="Crèmes">Crèmes</option>
+                    </select>
+                </div>
+
+                <div class="stock-table-container">
+                    <table class="pro-table">
+                        <thead>
+                            <tr>
+                                <th>Produit</th>
+                                <th>Type</th>
+                                <th>Prix</th>
+                                <th>Stock</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pha-tableaux-stocks-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="table-workspace-grid">
+                <div class="card">
+                    <h3>📂 Importation par Fiche CSV</h3>
+                    <p style="font-size:0.8rem; color:var(--muted); margin-bottom:10px;">
+                        Sélectionnez votre fichier CSV et associez les colonnes souhaitées (les colonnes ignorées ne sont pas ajoutées).
+                    </p>
+                    <input type="file" id="csv-file-input" accept=".csv" onchange="preparerMappingCSV(event)">
+                    <div id="csv-mapping-container" class="csv-mapping-box">
+                        <strong style="font-size:0.82rem;">⚙️ Associez vos colonnes :</strong>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px;">
+                            <div><label>Nom Produit *</label><select id="map-col-nom"></select></div>
+                            <div><label>Type / Catégorie</label><select id="map-col-type"></select></div>
+                            <div><label>Prix</label><select id="map-col-prix"></select></div>
+                            <div><label>Stock / Quantité</label><select id="map-col-qte"></select></div>
+                            <div style="grid-column: 1/-1;"><label>Emplacement</label><select id="map-col-emplacement"></select></div>
+                        </div>
+                        <div style="overflow-x:auto;">
+                            <table class="csv-preview-table" id="csv-preview-table-render"></table>
+                        </div>
+                        <button type="button" class="btn btn-pharma" onclick="validerEtImporterCSV()">📥 Valider & Importer le CSV</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>➕ Ajouter un Nouveau Produit</h3>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                        <div><label>Nom du Produit *</label><input type="text" id="new-prod-nom" placeholder="Ex: Paracétamol"></div>
+                        <div><label>Type / Catégorie *</label>
+                            <select id="new-prod-type">
+                                <option value="Médicaments">Médicaments</option>
+                                <option value="Huiles">Huiles</option>
+                                <option value="Savons">Savons</option>
+                                <option value="Sérums">Sérums</option>
+                                <option value="Crèmes">Crèmes</option>
+                            </select>
+                        </div>
+                        <div><label>Prix (F) *</label><input type="number" id="new-prod-prix" placeholder="1500"></div>
+                        <div><label>Quantité *</label><input type="number" id="new-prod-qte" placeholder="25"></div>
+                    </div>
+                    <label>Emplacement / Rayon</label><input type="text" id="new-prod-emp" placeholder="Rayon A1">
+                    <label style="display:flex; align-items:center; gap:8px; text-transform:none; cursor:pointer;">
+                        <input type="checkbox" id="new-prod-ordo" style="width:auto;">
+                        <span>Vendu sous ordonnance</span>
+                    </label>
+                    <button type="button" class="btn btn-pharma" onclick="ajouterProduitManuelStock()">💾 Enregistrer le produit</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. ABONNEMENT & REVERSEMENT BOÎTE -->
+        <div id="sec-abonnement" class="section">
+            <div class="card">
+                <h3>💳 Mon Abonnement & Reversement Plateforme</h3>
+                <div id="pha-abonnement-infos" style="font-size:0.86rem; line-height:1.7;"></div>
+                <div style="margin-top:16px; max-width:360px;">
+                    <label>Enregistrer un versement dans la boîte de l'application (F CFA)</label>
+                    <input type="number" id="pha-versement-boite" placeholder="Ex: 15000">
+                    <button type="button" class="btn btn-success" style="margin-top:10px;" onclick="enregistrerVersementBoite()">💰 Confirmer le versement</button>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<div id="restock-modal" class="modal-overlay">
+    <div class="modal-box">
+        <h3 style="color:var(--pharma-dark); margin-bottom:8px;">📦 Mettre à jour le Stock</h3>
+        <p id="restock-prod-info" style="font-size:0.84rem; color:var(--muted); margin-bottom:10px;"></p>
+        <label>Quantité reçue à ajouter *</label>
+        <input type="number" id="restock-qty-input" min="1" placeholder="Ex: 20">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px;">
+            <button type="button" class="btn btn-danger" onclick="fermerModaleRestock()">Annuler</button>
+            <button type="button" class="btn btn-success" onclick="validerRestockProduit()">✅ Ajouter</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    function lireStorage(cle, defaut) {
+        try { const v = localStorage.getItem(cle); return v ? JSON.parse(v) : defaut; } catch (e) { return defaut; }
+    }
+    function ecrireStorage(cle, val) {
+        try { localStorage.setItem(cle, JSON.stringify(val)); } catch (e) {}
+    }
+
+    let pharmacies = lireStorage('pf12_pharmacies', [
+        { nom: "Pharmacie Camp Guézo", quartier: "Cotonou Centre", ville: "Cotonou", lat: 6.3620, lng: 2.4210, tel: "01 66 53 93 35", id: "pharma_guezo", pass: "1234", enRegle: true, deGarde: true, bloque: false, modePaiement: "Mobile Money", statutPaiement: "À jour", revenuBoite: 0 }
+    ]);
+    let demandesPharmacies = lireStorage('pf12_demandes_pha', []);
+    let produitsStocks = lireStorage('pf12_stocks', [
+        { nom: "Artéméther 80mg", type: "Médicaments", prix: 3500, qte: 42, emplacement: "Rayon A1", sousOrdonnance: true },
+        { nom: "Paracétamol 1000mg", type: "Médicaments", prix: 1200, qte: 10, emplacement: "Rayon A2", sousOrdonnance: false },
+        { nom: "Amoxicilline 500mg", type: "Médicaments", prix: 1800, qte: 0, emplacement: "Rayon A3", sousOrdonnance: true },
+        { nom: "Huile de Karité Pure", type: "Huiles", prix: 2500, qte: 18, emplacement: "Rayon B1", sousOrdonnance: false }
+    ]);
+    let tablesClients = lireStorage('pf12_tables', []);
+    let livreurs = lireStorage('pf12_livreurs', []);
+    let sessionPharma = lireStorage('pf12_session_pharma', null);
+
+    let tableSelectionneeId = null;
+    let rawCSVLines = [];
+    let rawCSVHeaders = [];
+    let indexProduitRestock = null;
+
+    function basculerAuth(mode) {
+        document.getElementById('view-login').style.display = mode === 'login' ? 'block' : 'none';
+        document.getElementById('view-register').style.display = mode === 'register' ? 'block' : 'none';
+    }
+
+    function connexionPharmacie() {
+        pharmacies = lireStorage('pf12_pharmacies', pharmacies);
+        demandesPharmacies = lireStorage('pf12_demandes_pha', demandesPharmacies);
+
+        const id = document.getElementById('pha-login-id').value.trim();
+        const pass = document.getElementById('pha-login-pass').value.trim();
+        const p = pharmacies.find(x => x.id === id && x.pass === pass);
+
+        if (!p) {
+            const enAttente = demandesPharmacies.some(d => d.id === id);
+            alert(enAttente ? "⏳ Votre demande d'ouverture est encore en attente de validation dans le portail Administrateur." : "Identifiant ou mot de passe incorrect.");
+            return;
+        }
+        if (p.bloque) {
+            alert("🚫 Compte pharmacie bloqué par l'administration" + (p.motifBlocage ? " : " + p.motifBlocage : "."));
+            return;
+        }
+        if (!p.enRegle) {
+            alert("Officine non validée par l'administration.");
+            return;
+        }
+        sessionPharma = { id: p.id, nom: p.nom };
+        ecrireStorage('pf12_session_pharma', sessionPharma);
+        ouvrirInterfaceComptoir();
+    }
+
+    function soumettreDemandePharmacie() {
+        demandesPharmacies = lireStorage('pf12_demandes_pha', []);
+        const ifu = document.getElementById('pha-req-ifu').value.trim();
+        const rccm = document.getElementById('pha-req-rccm').value.trim();
+        const nom = document.getElementById('pha-req-nom').value.trim();
+        const quartier = document.getElementById('pha-req-quartier').value.trim();
+        const proprio = document.getElementById('pha-req-proprio').value.trim();
+        const mail = document.getElementById('pha-req-mail').value.trim();
+        const tel = document.getElementById('pha-req-tel').value.trim();
+        const modePaiement = document.getElementById('pha-req-paiement').value;
+        const id = document.getElementById('pha-req-id').value.trim();
+        const pass = document.getElementById('pha-req-pass').value.trim();
+
+        if (!ifu || !rccm || !nom || !id || !pass) { alert("Remplissez tous les champs obligatoires."); return; }
+        demandesPharmacies.unshift({
+            idReq: Date.now(),
+            ifu, rccm, nom, quartier, proprio, mail, tel,
+            modePaiement,
+            statutPaiement: "En attente",
+            id, pass,
+            dateDemande: new Date().toLocaleString("fr-FR")
+        });
+        ecrireStorage('pf12_demandes_pha', demandesPharmacies);
+        alert("✅ Demande transmise au portail Administrateur ! Vous pourrez vous connecter dès validation.");
+        basculerAuth('login');
+    }
+
+    function obtenirPharmacieActive() {
+        pharmacies = lireStorage('pf12_pharmacies', pharmacies);
+        if (!sessionPharma) return null;
+        return pharmacies.find(p => p.id === sessionPharma.id) || null;
+    }
+
+    function ouvrirInterfaceComptoir() {
+        const pha = obtenirPharmacieActive();
+        if (!pha) return;
+        if (pha.bloque) {
+            alert("🚫 Votre compte pharmacie a été bloqué par l'administration" + (pha.motifBlocage ? " : " + pha.motifBlocage : "."));
+            deconnexionPharmacie();
+            return;
+        }
+        document.getElementById('pharma-auth-screen').style.display = 'none';
+        document.getElementById('pharma-desktop-app').classList.add('active');
+        document.getElementById('sidebar-pharma-nom').innerText = `🏥 ${pha.nom}`;
+        document.getElementById('sidebar-pharma-quartier').innerText = pha.quartier || 'Officine validée';
+        document.getElementById('topbar-pharma-title').innerText = `Comptoir — ${pha.nom}`;
+        rafraichirDepuisStorage();
+    }
+
+    function deconnexionPharmacie() {
+        sessionPharma = null;
+        try { localStorage.removeItem('pf12_session_pharma'); } catch (e) {}
+        document.getElementById('pharma-desktop-app').classList.remove('active');
+        document.getElementById('pharma-auth-screen').style.display = 'flex';
+    }
+
+    function changerOngletPharma(secId, idx) {
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.getElementById(secId).classList.add('active');
+        document.querySelectorAll('.nav-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+        rafraichirDepuisStorage();
+    }
+
+    function basculerStatutGarde() {
+        const pha = obtenirPharmacieActive();
+        if (!pha) return;
+        pharmacies = pharmacies.map(p => p.id === pha.id ? { ...p, deGarde: !p.deGarde } : p);
+        ecrireStorage('pf12_pharmacies', pharmacies);
+        rafraichirDepuisStorage();
+    }
+
+    function rafraichirDepuisStorage() {
+        const pha = obtenirPharmacieActive();
+        if (!pha) return;
+        if (pha.bloque) {
+            alert("🚫 Votre compte pharmacie a été bloqué par l'administration.");
+            deconnexionPharmacie();
+            return;
+        }
+
+        tablesClients = lireStorage('pf12_tables', []);
+        produitsStocks = lireStorage('pf12_stocks', produitsStocks);
+        livreurs = lireStorage('pf12_livreurs', []);
+
+        const btnGarde = document.getElementById('btn-toggle-garde');
+        btnGarde.innerText = pha.deGarde ? "🌙 De Garde : OUI (Active)" : "🌙 De Garde : Non";
+        btnGarde.style.background = pha.deGarde ? "#d97706" : "#334155";
+
+        const mesTables = tablesClients.filter(t => t.pharmaNom === pha.nom);
+        document.getElementById('compteur-tables').innerText = mesTables.length;
+        document.getElementById('nav-count-tables').innerText = mesTables.length;
+
+        if (tableSelectionneeId) {
+            const t = mesTables.find(x => x.id === tableSelectionneeId);
+            if (t) afficherDetailTable(t);
+            else retourVueGlobaleTables();
+        } else {
+            rendreGrilleTables(mesTables);
+        }
+
+        filtrerInventaireStock();
+
+        document.getElementById('pha-abonnement-infos').innerHTML = `
+            <strong>Officine :</strong> ${pha.nom}<br>
+            <strong>Statut compte :</strong> <span class="badge badge-ok">VALIDÉ & ACTIF</span><br>
+            <strong>Mode de paiement :</strong> ${pha.modePaiement || 'Non précisé'}<br>
+            <strong>Statut paiement :</strong> ${pha.statutPaiement || 'À jour'}<br>
+            <strong>Total reversé dans la boîte de l'application :</strong> <b>${(pha.revenuBoite || 0).toLocaleString()} F CFA</b>
+        `;
+    }
+
+    function rendreGrilleTables(mesTables) {
+        const grid = document.getElementById('pha-tables-grid');
+        if (!mesTables.length) {
+            grid.innerHTML = '<p style="grid-column:1/-1; color:var(--muted);">Aucune commande client en cours pour votre pharmacie.</p>';
+            return;
+        }
+        grid.innerHTML = mesTables.map(t => {
+            const classeCouleur = t.colisPretPourLivreur ? 'table-green' : (t.statut === 'jaune' ? 'table-jaune' : 'table-orange');
+            const etatTexte = t.ordonnanceRejetee
+                ? '🚫 Ordonnance rejetée'
+                : (t.colisPretPourLivreur ? '🛵 Colis envoyé au livreur' : (t.statut === 'jaune' ? '✅ Validé par client' : '⏳ Devis / Ordonnance à traiter'));
+            return `
+                <div class="client-table-card ${classeCouleur}" onclick="entrerDansTable(${t.id})">
+                    <strong>Table #${t.numeroTable} — ${t.clientNom}</strong><br>
+                    <small>${t.mode} • Code : <b>${t.codePin || '—'}</b></small><br>
+                    <div style="margin-top:8px; font-size:0.78rem; font-weight:700;">${etatTexte}</div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function entrerDansTable(id) {
+        tableSelectionneeId = id;
+        const t = tablesClients.find(x => x.id === id);
+        if (!t) return;
+        document.getElementById('tables-overview-view').style.display = 'none';
+        document.getElementById('table-inside-view').style.display = 'block';
+        afficherDetailTable(t);
+    }
+
+    function afficherDetailTable(t) {
+        document.getElementById('detail-table-titre').innerText = `🖥️ Table #${t.numeroTable} — ${t.clientNom}`;
+        let pinHtml = t.codePin ? `<div style="background:#fef3c7; color:#92400e; padding:8px; border-radius:8px; font-weight:800; margin-bottom:8px;">🔑 Code Retrait Client : ${t.codePin}</div>` : '';
+        let photoHtml = t.photoOrdonnance
+            ? `<div style="margin-top:8px;"><b>📄 Ordonnance Photo :</b><br><img src="${t.photoOrdonnance}" style="max-width:100%; max-height:180px; border-radius:8px;"></div>`
+            : (t.fichierOrdonnance ? `<div style="margin-top:8px;"><b>📄 Fiche / Document :</b> ${t.fichierOrdonnance.name}</div>` : '');
+        let rejetHtml = t.ordonnanceRejetee
+            ? `<div style="background:#fee2e2; color:#991b1b; padding:8px; border-radius:8px; font-weight:700; margin-top:8px;">🚫 Rejetée : ${t.motifRejetOrdonnance || 'Signature ou cachet du prescripteur non visible'}</div>`
+            : '';
+        let livHtml = '';
+        if (t.colisPretPourLivreur) {
+            const liv = livreurs.find(l => l.id === t.livreurEnChargeId);
+            livHtml = `<div style="background:#dcfce7; color:#166534; padding:8px; border-radius:8px; font-weight:700; margin-top:8px;">🛵 Colis confié au livreur : ${liv ? liv.nom + ' (' + liv.tel + ')' : 'En cours d\'attribution'}</div>`;
+        }
+
+        document.getElementById('detail-table-infos').innerHTML = `${pinHtml}<b>Client :</b> ${t.clientNom} (${t.clientTel})<br><b>Localisation :</b> ${t.adresse || 'Bénin'}<br><b>Mode :</b> ${t.mode}<br><b>Demande :</b> ${t.details || '—'}${photoHtml}${rejetHtml}${livHtml}`;
+
+        document.getElementById('pharma-chat-messages').innerHTML = (t.messages || []).map(m => `<div class="chat-msg ${m.auteur}"><b>${m.auteur} :</b> ${m.texte}</div>`).join('');
+        document.getElementById('pharma-auto-quote-box').innerHTML = (t.articlesProposes || []).map(a => {
+            const st = produitsStocks.find(s => s.nom.toLowerCase() === a.nom.toLowerCase());
+            const rupture = st ? (st.qte || 0) <= 0 : false;
+            return `<div style="padding:4px 0;">• ${a.nom} — <b>${(a.prix || 0).toLocaleString()} F</b> ${rupture ? '<span style="color:var(--danger);">(En rupture)</span>' : (a.choisi ? '✅' : '(non coché)')}</div>`;
+        }).join('');
+        document.getElementById('pharma-comment-substitut').value = t.commentaireSubstitut || '';
+
+        const btnLiv = document.getElementById('btn-envoyer-colis-livreur');
+        btnLiv.style.display = t.isLivraison ? 'inline-flex' : 'none';
+        btnLiv.innerText = t.colisPretPourLivreur ? "✅ Colis déjà envoyé au livreur" : "📦 Envoyer le colis au livreur";
+    }
+
+    function retourVueGlobaleTables() {
+        tableSelectionneeId = null;
+        document.getElementById('table-inside-view').style.display = 'none';
+        document.getElementById('tables-overview-view').style.display = 'block';
+        rafraichirDepuisStorage();
+    }
+
+    function envoyerMessageChat() {
+        const t = tablesClients.find(x => x.id === tableSelectionneeId);
+        const input = document.getElementById('pharma-chat-input');
+        const texte = input.value.trim();
+        if (!t || !texte) return;
+        t.messages.push({ auteur: 'pharma', texte, heure: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) });
+        input.value = '';
+        ecrireStorage('pf12_tables', tablesClients);
+        afficherDetailTable(t);
+    }
+
+    function ajouterMedicamentDansTable() {
+        const t = tablesClients.find(x => x.id === tableSelectionneeId);
+        const nom = document.getElementById('table-add-nom').value.trim();
+        const prix = parseInt(document.getElementById('table-add-prix').value, 10);
+        if (!t || !nom || isNaN(prix)) { alert("Remplissez le nom et le prix."); return; }
+        t.ordonnanceRejetee = false;
+        t.statut = 'orange';
+        t.articlesProposes.push({ id: Date.now(), nom, prix, enStock: true, choisi: true });
+        ecrireStorage('pf12_tables', tablesClients);
+        document.getElementById('table-add-nom').value = '';
+        document.getElementById('table-add-prix').value = '';
+        afficherDetailTable(t);
+    }
+
+    function rejeterOrdonnanceTable() {
+        const t = tablesClients.find(x => x.id === tableSelectionneeId);
+        if (!t) return;
+        const motif = (document.getElementById('pharma-comment-substitut').value || '').trim() || "Signature ou cachet du prescripteur non visible.";
+        t.ordonnanceRejetee = true;
+        t.motifRejetOrdonnance = motif;
+        t.messages.push({
+            auteur: 'pharma',
+            texte: `🚫 Ordonnance rejetée : ${motif}`,
+            heure: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})
+        });
+        ecrireStorage('pf12_tables', tablesClients);
+        afficherDetailTable(t);
+        alert("🚫 Ordonnance rejetée et motif transmis au patient.");
+    }
+
+    function envoyerDevisAutomatiqueAuClient() {
+        const t = tablesClients.find(x => x.id === tableSelectionneeId);
+        if (!t) return;
+        t.ordonnanceRejetee = false;
+        t.statut = 'orange';
+        t.commentaireSubstitut = document.getElementById('pharma-comment-substitut').value.trim();
+        t.messages.push({
+            auteur: 'pharma',
+            texte: `💲 Devis envoyé par la pharmacie : veuillez cocher et valider vos articles.${t.commentaireSubstitut ? ' Note : ' + t.commentaireSubstitut : ''}`,
+            heure: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})
+        });
+        ecrireStorage('pf12_tables', tablesClients);
+        afficherDetailTable(t);
+        alert("📤 Devis envoyé au patient !");
+    }
+
+    function envoyerColisAuLivreur() {
+        const t = tablesClients.find(x => x.id === tableSelectionneeId);
+        if (!t) return;
+        if (!t.isLivraison) {
+            alert("Cette commande est un retrait sur place (Code), pas une livraison.");
+            return;
+        }
+        livreurs = lireStorage('pf12_livreurs', []);
+        const livreursDispos = livreurs.filter(l => !l.bloque && !(t.refuseParLivreurs || []).includes(l.id));
+        if (!livreursDispos.length) {
+            alert("⚠️ Aucun livreur actif disponible pour le moment.");
+            return;
+        }
+        t.colisPretPourLivreur = true;
+        t.statut = 'verte_livraison';
+        t.livreurEnChargeId = livreursDispos[0].id;
+        t.messages.push({
+            auteur: 'pharma',
+            texte: `📦 Votre colis est prêt et a été transmis au livreur ${livreursDispos[0].nom} !`,
+            heure: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})
+        });
+        ecrireStorage('pf12_tables', tablesClients);
+        afficherDetailTable(t);
+        alert(`✅ Colis envoyé au livreur ${livreursDispos[0].nom} !`);
+    }
+
+    function fermerTableClient() {
+        if (!tableSelectionneeId) return;
+        tablesClients = tablesClients.filter(x => x.id !== tableSelectionneeId);
+        ecrireStorage('pf12_tables', tablesClients);
+        retourVueGlobaleTables();
+    }
+
+    function filtrerInventaireStock() {
+        const query = (document.getElementById('search-stock-input')?.value || '').toLowerCase();
+        const typeF = document.getElementById('filter-type-select')?.value || '';
+        const tbody = document.getElementById('pha-tableaux-stocks-body');
+        document.getElementById('total-produits-badge').innerText = `${produitsStocks.length} produits`;
+
+        const filtres = produitsStocks.map((p, index) => ({ ...p, originalIndex: index }))
+            .filter(p => (!query || p.nom.toLowerCase().includes(query) || (p.emplacement && p.emplacement.toLowerCase().includes(query))) && (!typeF || p.type === typeF));
+
+        if (!filtres.length) {
+            tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted); padding:15px;">Aucun produit trouvé.</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = filtres.map(p => `
+            <tr>
+                <td>
+                    <strong>${p.nom}</strong> ${p.sousOrdonnance ? '<span class="badge badge-garde">Ordonnance</span>' : ''}<br>
+                    <small style="color:var(--muted);">${p.emplacement || ''}</small>
+                </td>
+                <td><span class="badge badge-blue">${p.type}</span></td>
+                <td><b>${p.prix.toLocaleString()} F</b></td>
+                <td><span class="badge ${p.qte > 0 ? 'badge-ok' : 'badge-danger'}">${p.qte > 0 ? p.qte : 'En rupture (0)'}</span></td>
+                <td><button type="button" class="btn btn-neutral" style="padding:6px 10px; font-size:0.75rem;" onclick="ouvrirModaleRestock(${p.originalIndex})">+ Stock</button></td>
+            </tr>
+        `).join('');
+    }
+
+    function ouvrirModaleRestock(index) {
+        indexProduitRestock = index;
+        const prod = produitsStocks[index];
+        if (!prod) return;
+        document.getElementById('restock-prod-info').innerHTML = `Produit : <b>${prod.nom}</b><br>Stock actuel : <b>${prod.qte}</b> unités`;
+        document.getElementById('restock-qty-input').value = '';
+        document.getElementById('restock-modal').classList.add('active');
+    }
+    function fermerModaleRestock() {
+        indexProduitRestock = null;
+        document.getElementById('restock-modal').classList.remove('active');
+    }
+    function validerRestockProduit() {
+        const qteAjout = parseInt(document.getElementById('restock-qty-input').value, 10);
+        if (indexProduitRestock === null || isNaN(qteAjout) || qteAjout <= 0) { alert("Quantité invalide."); return; }
+        produitsStocks[indexProduitRestock].qte += qteAjout;
+        ecrireStorage('pf12_stocks', produitsStocks);
+        fermerModaleRestock();
+        filtrerInventaireStock();
+    }
+
+    function preparerMappingCSV(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const lignes = e.target.result.split('\n').map(l => l.trim()).filter(l => l);
+            if (!lignes.length) return;
+            rawCSVLines = lignes;
+            rawCSVHeaders = lignes[0].split(/,|;/).map(h => h.trim());
+            const optionsHtml = `<option value="-1">-- Ignorer (ne pas afficher) --</option>` + rawCSVHeaders.map((h, idx) => `<option value="${idx}">Colonne ${idx + 1} : ${h}</option>`).join('');
+            ['map-col-nom', 'map-col-type', 'map-col-prix', 'map-col-qte', 'map-col-emplacement'].forEach(id => document.getElementById(id).innerHTML = optionsHtml);
+
+            let previewHtml = `<tr>${rawCSVHeaders.map(h => `<th>${h}</th>`).join('')}</tr>`;
+            for (let i = 1; i < Math.min(lignes.length, 4); i++) {
+                previewHtml += `<tr>${lignes[i].split(/,|;/).map(c => `<td>${c}</td>`).join('')}</tr>`;
+            }
+            document.getElementById('csv-preview-table-render').innerHTML = previewHtml;
+            document.getElementById('csv-mapping-container').style.display = 'block';
+        };
+        reader.readAsText(file);
+    }
+
+    function validerEtImporterCSV() {
+        const cNom = parseInt(document.getElementById('map-col-nom').value, 10);
+        const cType = parseInt(document.getElementById('map-col-type').value, 10);
+        const cPrix = parseInt(document.getElementById('map-col-prix').value, 10);
+        const cQte = parseInt(document.getElementById('map-col-qte').value, 10);
+        const cEmp = parseInt(document.getElementById('map-col-emplacement').value, 10);
+        if (cNom === -1) { alert("Sélectionnez au moins la colonne Nom Produit."); return; }
+
+        let ajoutes = 0;
+        for (let i = 1; i < rawCSVLines.length; i++) {
+            const cols = rawCSVLines[i].split(/,|;/).map(c => c.trim());
+            const nom = (cNom >= 0 && cols[cNom]) ? cols[cNom] : "";
+            if (!nom) continue;
+            produitsStocks.push({
+                nom,
+                type: (cType >= 0 && cols[cType]) ? cols[cType] : "Médicaments",
+                prix: (cPrix >= 0 && cols[cPrix]) ? (parseInt(cols[cPrix].replace(/\D/g, ''), 10) || 0) : 0,
+                qte: (cQte >= 0 && cols[cQte]) ? (parseInt(cols[cQte].replace(/\D/g, ''), 10) || 0) : 0,
+                emplacement: (cEmp >= 0 && cols[cEmp]) ? cols[cEmp] : "—",
+                sousOrdonnance: false
+            });
+            ajoutes++;
+        }
+        ecrireStorage('pf12_stocks', produitsStocks);
+        document.getElementById('csv-mapping-container').style.display = 'none';
+        filtrerInventaireStock();
+        alert(`✅ ${ajoutes} produits importés !`);
+    }
+
+    function ajouterProduitManuelStock() {
+        const nom = document.getElementById('new-prod-nom').value.trim();
+        const type = document.getElementById('new-prod-type').value;
+        const prix = parseInt(document.getElementById('new-prod-prix').value, 10);
+        const qte = parseInt(document.getElementById('new-prod-qte').value, 10);
+        const emplacement = document.getElementById('new-prod-emp').value.trim() || 'Rayon Principal';
+        const sousOrdonnance = !!document.getElementById('new-prod-ordo').checked;
+        if (!nom || isNaN(prix)) { alert("Indiquez le nom et le prix."); return; }
+        produitsStocks.push({ nom, type, prix, qte: isNaN(qte) ? 0 : qte, emplacement, sousOrdonnance });
+        ecrireStorage('pf12_stocks', produitsStocks);
+        document.getElementById('new-prod-nom').value = '';
+        document.getElementById('new-prod-prix').value = '';
+        document.getElementById('new-prod-qte').value = '';
+        document.getElementById('new-prod-ordo').checked = false;
+        filtrerInventaireStock();
+        alert("✅ Produit ajouté !");
+    }
+
+    function enregistrerVersementBoite() {
+        const pha = obtenirPharmacieActive();
+        const montant = parseInt(document.getElementById('pha-versement-boite').value, 10);
+        if (!pha || isNaN(montant) || montant <= 0) { alert("Montant invalide."); return; }
+        pharmacies = pharmacies.map(p => p.id === pha.id ? { ...p, revenuBoite: (p.revenuBoite || 0) + montant, statutPaiement: "À jour" } : p);
+        ecrireStorage('pf12_pharmacies', pharmacies);
+        document.getElementById('pha-versement-boite').value = '';
+        rafraichirDepuisStorage();
+        alert(`✅ Versement de ${montant.toLocaleString()} F CFA enregistré dans la boîte !`);
+    }
+
+    window.addEventListener("storage", () => {
+        if (sessionPharma) rafraichirDepuisStorage();
+    });
+
+    if (sessionPharma) ouvrirInterfaceComptoir();
+</script>
+</body>
+</html>
