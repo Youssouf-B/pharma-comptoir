@@ -1,11 +1,14 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0369a1">
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}</script>
 <script>
 (function () {
   var U = 'https://jvckjpxbjtosejidubfl.supabase.co/rest/v1/kv';
   var K = 'sb_publishable_wAMLvRHDjpCxNsybUEg3LQ_PewvfBpx';
-  var S = ['pf12_pharmacies','pf12_demandes_pha','pf12_stocks','pf12_tables','pf12_livreurs','pf12_demandes_liv','pf12_presence','pf12_clients_inscrits'];
+  var S = ['pf12_pharmacies','pf12_demandes_pha','pf12_stocks','pf12_tables','pf12_livreurs','pf12_demandes_liv','pf12_presence','pf12_clients_inscrits','pf12_archives'];
   var rawSet = Storage.prototype.setItem, dirty = {};
   function canon(v) { return JSON.stringify(v, function (k, x) { if (x && typeof x === 'object' && !Array.isArray(x)) { var o = {}; Object.keys(x).sort().forEach(function (n) { o[n] = x[n]; }); return o; } return x; }); }
   try {
@@ -213,6 +216,7 @@
                 <button type="button" class="nav-btn active" onclick="changerOngletPharma('sec-tables', 0)">🖥️ Tables Clients (<span id="nav-count-tables">0</span>)</button>
                 <button type="button" class="nav-btn" onclick="changerOngletPharma('sec-stocks', 1)">📦 Gestion des Stocks</button>
                 <button type="button" class="nav-btn" onclick="changerOngletPharma('sec-abonnement', 2)">💳 Abonnement & Garde</button>
+                <button type="button" class="nav-btn" onclick="changerOngletPharma('sec-archives', 3)">🗂️ Historique des ventes (<span id="nav-count-arch">0</span>)</button>
             </div>
         </div>
         <button type="button" class="btn btn-danger" onclick="deconnexionPharmacie()">🚪 Déconnexion</button>
@@ -281,9 +285,7 @@
                                     📦 Envoyer le colis au livreur
                                 </button>
 
-                                <button type="button" class="btn btn-danger" onclick="fermerTableClient()">
-                                    🔒 Clôturer la Table
-                                </button>
+                                <div id="pha-code-box"></div>
                             </div>
                         </div>
                     </div>
@@ -368,6 +370,22 @@
                     </div>
                     <label>Emplacement / Rayon</label><input type="text" id="new-prod-emp" placeholder="Rayon A1">
                     <button type="button" class="btn btn-pharma" onclick="ajouterProduitManuelStock()">💾 Enregistrer le produit</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="sec-archives" class="section">
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px; flex-wrap:wrap;">
+                    <h3 style="margin:0;">🗂️ Tables clôturées (contrôle des ventes)</h3>
+                    <button type="button" class="btn btn-neutral" onclick="exporterArchivesCSV()">⬇️ Exporter en CSV</button>
+                </div>
+                <p id="pha-archives-total" style="font-size:0.86rem; margin-bottom:10px;"></p>
+                <div class="stock-table-container">
+                    <table class="pro-table">
+                        <thead><tr><th>Clôturée le</th><th>Table</th><th>Client</th><th>Mode</th><th>Articles</th><th>Total</th><th>Livreur</th><th>Clôture</th></tr></thead>
+                        <tbody id="pha-archives-body"></tbody>
+                    </table>
                 </div>
             </div>
         </div>
@@ -560,6 +578,7 @@
         }
 
         filtrerInventaireStock();
+        rendreArchives(pha);
 
         document.getElementById('pha-abonnement-infos').innerHTML = `
             <strong>Officine :</strong> ${pha.nom}<br>
@@ -578,7 +597,7 @@
         }
         grid.innerHTML = mesTables.map(t => {
             const classeCouleur = t.colisPretPourLivreur ? 'table-green' : (t.statut === 'jaune' ? 'table-jaune' : 'table-orange');
-            const etatTexte = t.colisPretPourLivreur ? '🛵 Colis envoyé au livreur' : (t.statut === 'jaune' ? '✅ Devis validé par client' : '⏳ Devis en attente client');
+            const etatTexte = t.colisPretPourLivreur ? (t.colisRemis ? '🚚 Colis remis, livraison en cours' : (t.courseAcceptee ? '🛵 Livreur en route vers la pharmacie' : '🛵 Colis envoyé, en attente du livreur')) : (t.statut === 'jaune' ? '✅ Devis validé par client' : '⏳ Devis en attente client');
             return `
                 <div class="client-table-card ${classeCouleur}" onclick="entrerDansTable(${t.id})">
                     <strong>Table #${t.numeroTable} — ${t.clientNom}</strong><br>
@@ -600,12 +619,12 @@
 
     function afficherDetailTable(t) {
         document.getElementById('detail-table-titre').innerText = `🖥️ Table #${t.numeroTable} — ${t.clientNom}`;
-        let pinHtml = t.codePin ? `<div style="background:#fef3c7; color:#92400e; padding:8px; border-radius:8px; font-weight:800; margin-bottom:8px;">🔑 PIN Retrait Client : ${t.codePin}</div>` : '';
+        let pinHtml = '';
         let photoHtml = t.photoOrdonnance ? `<div style="margin-top:8px;"><b>📄 Ordonnance Photo :</b><br><img src="${t.photoOrdonnance}" style="max-width:100%; max-height:180px; border-radius:8px;"></div>` : '';
         let livHtml = '';
         if (t.colisPretPourLivreur) {
             const liv = livreurs.find(l => l.id === t.livreurEnChargeId);
-            livHtml = `<div style="background:#dcfce7; color:#166534; padding:8px; border-radius:8px; font-weight:700; margin-top:8px;">🛵 Colis confié au livreur : ${liv ? liv.nom + ' (' + liv.tel + ')' : 'En cours d\'attribution'}</div>`;
+            livHtml = `<div style="background:#dcfce7; color:#166534; padding:10px; border-radius:8px; font-weight:700; margin-top:8px; overflow:hidden;">${liv && liv.photo ? '<img src="' + liv.photo + '" style="width:64px;height:64px;object-fit:cover;border-radius:50%;float:right;margin-left:10px;">' : ''}🛵 ${t.courseAcceptee ? 'Livreur : ' : 'Colis proposé au livreur : '}${liv ? liv.nom : "En cours d'attribution"}${liv ? '<br><span style="font-weight:500;">Tél : ' + (liv.tel || '—') + ' • Véhicule : ' + (liv.vehicule || '—') + ' • Plaque : ' + (liv.plaque || '—') + '</span>' : ''}<br><span style="font-weight:500;">${t.colisRemis ? 'Colis remis au livreur, livraison en cours.' : (t.courseAcceptee ? 'Livreur accepté, en route vers la pharmacie.' : 'En attente d\'acceptation.')}</span></div>`;
         }
 
         document.getElementById('detail-table-infos').innerHTML = `${pinHtml}<b>Client :</b> ${t.clientNom} (${t.clientTel})<br><b>Mode :</b> ${t.mode}<br><b>Demande :</b> ${t.details}${photoHtml}${livHtml}`;
@@ -617,6 +636,7 @@
         const btnLiv = document.getElementById('btn-envoyer-colis-livreur');
         btnLiv.style.display = t.isLivraison ? 'inline-flex' : 'none';
         btnLiv.innerText = t.colisPretPourLivreur ? "✅ Colis déjà envoyé au livreur" : "📦 Envoyer le colis au livreur";
+        afficherBoiteCode(t);
     }
 
     function retourVueGlobaleTables() {
@@ -685,11 +705,99 @@
         alert(`✅ Colis envoyé au livreur ${livreursDispos[0].nom} !`);
     }
 
-    function fermerTableClient() {
-        if (!tableSelectionneeId) return;
-        tablesClients = tablesClients.filter(x => x.id !== tableSelectionneeId);
+    function afficherBoiteCode(t) {
+        const box = document.getElementById('pha-code-box');
+        if (!box) return;
+        const ancien = document.getElementById('pha-code-input');
+        const saisie = ancien ? ancien.value : '';
+        let h = '';
+        if (t.isLivraison) {
+            if (t.courseAcceptee && !t.colisRemis) {
+                h = '<label>Code donné par le livreur</label><input type="text" id="pha-code-input" inputmode="numeric" placeholder="Code à 6 chiffres"><button type="button" class="btn btn-courier" style="margin-top:8px; width:100%;" onclick="validerCodeLivreur()">✅ Confirmer la remise du colis au livreur</button>';
+            } else if (t.colisRemis) {
+                h = '<div style="background:#dcfce7; color:#166534; padding:10px; border-radius:10px; font-weight:700;">Colis remis. Seul le livreur peut terminer la course et clôturer la table.</div>';
+            } else {
+                h = '<div style="background:#fef3c7; color:#92400E; padding:10px; border-radius:10px; font-weight:700;">En attente de l\'acceptation par un livreur. La table ne peut pas être clôturée par la pharmacie.</div>';
+            }
+        } else if (t.statut === 'jaune') {
+            h = '<label>Code de retrait donné par le client</label><input type="text" id="pha-code-input" inputmode="numeric" placeholder="Code du client"><button type="button" class="btn btn-success" style="margin-top:8px; width:100%;" onclick="validerCodeClient()">🔒 Valider le code et clôturer la table</button>';
+        } else {
+            h = '<div style="background:#f1f5f9; color:#475569; padding:10px; border-radius:10px;">La table sera clôturée avec le code du client, après validation de son devis.</div>';
+        }
+        box.innerHTML = h;
+        const ni = document.getElementById('pha-code-input');
+        if (ni && saisie) ni.value = saisie;
+    }
+
+    function validerCodeLivreur() {
+        tablesClients = lireStorage('pf12_tables', []);
+        const t = tablesClients.find(x => x.id === tableSelectionneeId);
+        if (!t) return;
+        const v = (document.getElementById('pha-code-input').value || '').trim();
+        if (!v || v !== String(t.codeLivreur)) { alert("❌ Code incorrect. Le colis ne peut pas être remis."); return; }
+        t.colisRemis = true;
+        t.remisLe = new Date().toISOString();
+        t.messages = t.messages || [];
+        t.messages.push({ auteur: 'pharma', texte: '📦 Colis remis au livreur, il est en route pour la livraison.', heure: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) });
+        ecrireStorage('pf12_tables', tablesClients);
+        afficherDetailTable(t);
+        alert("✅ Code valide : remise du colis enregistrée.");
+    }
+
+    function archiverTable(t, par) {
+        const arch = lireStorage('pf12_archives', []);
+        arch.unshift(Object.assign({}, t, { fermeLe: new Date().toISOString(), fermePar: par, codePin: undefined, codeLivreur: undefined, photoOrdonnance: null }));
+        ecrireStorage('pf12_archives', arch);
+    }
+
+    function validerCodeClient() {
+        tablesClients = lireStorage('pf12_tables', []);
+        const t = tablesClients.find(x => x.id === tableSelectionneeId);
+        if (!t || t.isLivraison) return;
+        const v = (document.getElementById('pha-code-input').value || '').trim();
+        if (!v || v !== String(t.codePin)) { alert("❌ Code incorrect. La table reste ouverte."); return; }
+        archiverTable(t, 'client (code de retrait)');
+        tablesClients = tablesClients.filter(x => x.id !== t.id);
         ecrireStorage('pf12_tables', tablesClients);
         retourVueGlobaleTables();
+        alert("✅ Retrait confirmé. Table clôturée et enregistrée dans l'historique des ventes.");
+    }
+
+    function totalArchive(a) {
+        return (a.articlesProposes || []).filter(x => x.choisi).reduce((s, x) => s + (x.prix || 0), 0);
+    }
+
+    function rendreArchives(pha) {
+        const arch = lireStorage('pf12_archives', []).filter(a => a.pharmaNom === pha.nom);
+        document.getElementById('nav-count-arch').innerText = arch.length;
+        const somme = arch.reduce((s, a) => s + totalArchive(a), 0);
+        document.getElementById('pha-archives-total').innerHTML = `<b>${arch.length}</b> table(s) clôturée(s) • Total des ventes : <b>${somme.toLocaleString()} F CFA</b>`;
+        const body = document.getElementById('pha-archives-body');
+        if (!arch.length) { body.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--muted); padding:15px;">Aucune table clôturée pour le moment.</td></tr>'; return; }
+        body.innerHTML = arch.map(a => `<tr>
+            <td>${new Date(a.fermeLe).toLocaleString('fr-FR')}</td>
+            <td>#${a.numeroTable}</td>
+            <td>${a.clientNom}<br><small style="color:var(--muted);">${a.clientTel || ''}</small></td>
+            <td>${a.mode}</td>
+            <td>${(a.articlesProposes || []).filter(x => x.choisi).map(x => x.nom).join(', ') || '—'}</td>
+            <td><b>${totalArchive(a).toLocaleString()} F</b></td>
+            <td>${a.livreurNom ? a.livreurNom + '<br><small>' + (a.livreurTel || '') + ' ' + (a.livreurPlaque || '') + '</small>' : '—'}</td>
+            <td><small>${a.fermePar || ''}</small></td>
+        </tr>`).join('');
+    }
+
+    function exporterArchivesCSV() {
+        const pha = obtenirPharmacieActive();
+        if (!pha) return;
+        const arch = lireStorage('pf12_archives', []).filter(a => a.pharmaNom === pha.nom);
+        const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+        const lignes = [['Date','Table','Client','Telephone','Mode','Articles','Total F CFA','Livreur','Cloture par'].map(q).join(';')];
+        arch.forEach(a => lignes.push([new Date(a.fermeLe).toLocaleString('fr-FR'), a.numeroTable, a.clientNom, a.clientTel, a.mode, (a.articlesProposes || []).filter(x => x.choisi).map(x => x.nom).join(' + '), totalArchive(a), a.livreurNom || '', a.fermePar || ''].map(q).join(';')));
+        const blob = new Blob(['\ufeff' + lignes.join('\n')], { type: 'text/csv;charset=utf-8' });
+        const lien = document.createElement('a');
+        lien.href = URL.createObjectURL(blob);
+        lien.download = 'historique_ventes.csv';
+        lien.click();
     }
 
     // Stocks & CSV
