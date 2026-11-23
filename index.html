@@ -624,7 +624,7 @@
         let livHtml = '';
         if (t.colisPretPourLivreur) {
             const liv = livreurs.find(l => l.id === t.livreurEnChargeId);
-            livHtml = `<div style="background:#dcfce7; color:#166534; padding:10px; border-radius:8px; font-weight:700; margin-top:8px; overflow:hidden;">${liv && liv.photo ? '<img src="' + liv.photo + '" style="width:64px;height:64px;object-fit:cover;border-radius:50%;float:right;margin-left:10px;">' : ''}🛵 ${t.courseAcceptee ? 'Livreur : ' : 'Colis proposé au livreur : '}${liv ? liv.nom : "En cours d'attribution"}${liv ? '<br><span style="font-weight:500;">Tél : ' + (liv.tel || '—') + ' • Véhicule : ' + (liv.vehicule || '—') + ' • Plaque : ' + (liv.plaque || '—') + '</span>' : ''}<br><span style="font-weight:500;">${t.colisRemis ? 'Colis remis au livreur, livraison en cours.' : (t.courseAcceptee ? 'Livreur accepté, en route vers la pharmacie.' : 'En attente d\'acceptation.')}</span></div>`;
+            livHtml = `<div style="background:#dcfce7; color:#166534; padding:10px; border-radius:8px; font-weight:700; margin-top:8px; overflow:hidden;">${liv && liv.photo ? '<img src="' + liv.photo + '" style="width:64px;height:64px;object-fit:cover;border-radius:50%;float:right;margin-left:10px;">' : ''}🛵 ${t.courseAcceptee ? 'Livreur : ' : 'Colis transmis à tous les livreurs : '}${liv ? liv.nom : "le premier qui accepte prendra la course"}${liv ? '<br><span style="font-weight:500;">Tél : ' + (liv.tel || '—') + ' • Véhicule : ' + (liv.vehicule || '—') + ' • Plaque : ' + (liv.plaque || '—') + '</span>' : ''}<br><span style="font-weight:500;">${t.colisRemis ? 'Colis remis au livreur, livraison en cours.' : (t.courseAcceptee ? 'Livreur accepté, en route vers la pharmacie.' : 'En attente d\'acceptation.')}</span></div>`;
         }
 
         document.getElementById('detail-table-infos').innerHTML = `${pinHtml}<b>Client :</b> ${t.clientNom} (${t.clientTel})<br><b>Mode :</b> ${t.mode}<br><b>Demande :</b> ${t.details}${photoHtml}${livHtml}`;
@@ -694,15 +694,16 @@
         }
         t.colisPretPourLivreur = true;
         t.statut = 'verte_livraison';
-        t.livreurEnChargeId = livreursDispos[0].id;
+        t.livreurEnChargeId = null;
+        t.courseAcceptee = false;
         t.messages.push({
             auteur: 'pharma',
-            texte: `📦 Votre colis est prêt et a été transmis au livreur ${livreursDispos[0].nom} !`,
+            texte: `📦 Votre colis est prêt et a été transmis à tous les livreurs disponibles. Le premier qui accepte prend la course.`,
             heure: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})
         });
         ecrireStorage('pf12_tables', tablesClients);
         afficherDetailTable(t);
-        alert(`✅ Colis envoyé au livreur ${livreursDispos[0].nom} !`);
+        alert(`✅ Colis envoyé à ${livreursDispos.length} livreur(s). Le premier qui accepte prend la course.`);
     }
 
     function afficherBoiteCode(t) {
