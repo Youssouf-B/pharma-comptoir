@@ -1,6 +1,42 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script>
+(function () {
+  var U = 'https://jvckjpxbjtosejidubfl.supabase.co/rest/v1/kv';
+  var K = 'sb_publishable_wAMLvRHDjpCxNsybUEg3LQ_PewvfBpx';
+  var S = ['pf12_pharmacies','pf12_demandes_pha','pf12_stocks','pf12_tables','pf12_livreurs','pf12_demandes_liv','pf12_presence','pf12_clients_inscrits'];
+  var rawSet = Storage.prototype.setItem, dirty = {};
+  function canon(v) { return JSON.stringify(v, function (k, x) { if (x && typeof x === 'object' && !Array.isArray(x)) { var o = {}; Object.keys(x).sort().forEach(function (n) { o[n] = x[n]; }); return o; } return x; }); }
+  try {
+    var x = new XMLHttpRequest();
+    x.open('GET', U + '?select=key,value', false);
+    x.setRequestHeader('apikey', K);
+    x.send();
+    if (x.status === 200) JSON.parse(x.responseText).forEach(function (r) { if (S.indexOf(r.key) > -1) rawSet.call(localStorage, r.key, JSON.stringify(r.value)); });
+  } catch (e) {}
+  Storage.prototype.setItem = function (k, v) {
+    rawSet.call(this, k, v);
+    if (this === localStorage && S.indexOf(k) > -1) {
+      dirty[k] = Date.now();
+      try {
+        fetch(U, { method: 'POST', headers: { apikey: K, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ key: k, value: JSON.parse(v), updated_at: new Date().toISOString() }) }).catch(function () {});
+      } catch (e) {}
+    }
+  };
+  setInterval(function () {
+    fetch(U + '?select=key,value', { headers: { apikey: K } }).then(function (r) { return r.json(); }).then(function (rows) {
+      var changed = false;
+      rows.forEach(function (r) {
+        if (S.indexOf(r.key) < 0 || Date.now() - (dirty[r.key] || 0) < 5000) return;
+        var cur = null; try { cur = JSON.parse(localStorage.getItem(r.key)); } catch (e) {}
+        if (canon(cur) !== canon(r.value)) { rawSet.call(localStorage, r.key, JSON.stringify(r.value)); if (r.key !== 'pf12_presence') changed = true; }
+      });
+      if (changed) window.dispatchEvent(new Event('storage'));
+    }).catch(function () {});
+  }, 3000);
+})();
+</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Portail Pharmacie (Comptoir PC) - Le Projet Final</title>
@@ -126,6 +162,7 @@
 </head>
 <body>
 
+<!-- ÉCRAN CONNEXION / DEMANDE D'OUVERTURE OFFICINE -->
 <div id="pharma-auth-screen" class="auth-screen">
     <div id="view-login" class="auth-card">
         <h1>🏥 Portail Comptoir Pharmacie</h1>
@@ -146,7 +183,7 @@
         <label>Numéro IFU *</label><input type="text" id="pha-req-ifu" placeholder="Ex: 3202100000000">
         <label>Registre de Commerce (RCCM) *</label><input type="text" id="pha-req-rccm" placeholder="Ex: RB/COT/21 A 00000">
         <label>Nom de la Pharmacie *</label><input type="text" id="pha-req-nom" placeholder="Pharmacie Sainte Rita">
-        <label>Quartier / Ville au Bénin *</label><input type="text" id="pha-req-quartier" placeholder="Cotonou">
+        <label>Quartier / Ville *</label><input type="text" id="pha-req-quartier" placeholder="Cotonou">
         <label>Nom du Propriétaire *</label><input type="text" id="pha-req-proprio" placeholder="Dr Jean Dupont">
         <label>Email du Propriétaire *</label><input type="email" id="pha-req-mail" placeholder="contact@pharmacie.bj">
         <label>Téléphone *</label><input type="tel" id="pha-req-tel" placeholder="01 66 53 93 35">
@@ -166,6 +203,7 @@
     </div>
 </div>
 
+<!-- INTERFACE ORDINATEUR PHARMACIE -->
 <div id="pharma-desktop-app" class="desktop-app">
     <aside class="sidebar">
         <div>
@@ -197,7 +235,7 @@
             <div id="tables-overview-view" class="card">
                 <h3>🖥️ Commandes & Tables Clients Actives (<span id="compteur-tables">0</span>)</h3>
                 <div class="legend-bar">
-                    <span><i class="legend-dot" style="background:#f97316;"></i>Orange : Devis / Ordonnance à vérifier</span>
+                    <span><i class="legend-dot" style="background:#f97316;"></i>Orange : Devis à vérifier</span>
                     <span><i class="legend-dot" style="background:#eab308;"></i>Jaune : Validé par client (Prêt à préparer / envoyer au livreur)</span>
                     <span><i class="legend-dot" style="background:#22c55e;"></i>Vert : Colis confié au livreur</span>
                 </div>
@@ -215,7 +253,7 @@
                                 <strong style="font-size:0.82rem; color:var(--pharma-dark);">💬 Discussion en direct avec le patient :</strong>
                                 <div class="chat-messages" id="pharma-chat-messages" style="margin-top:8px;"></div>
                                 <div class="chat-input-row">
-                                    <input type="text" id="pharma-chat-input" placeholder="Répondre, informer sur ordonnance ou rupture...">
+                                    <input type="text" id="pharma-chat-input" placeholder="Répondre ou proposer un substitut...">
                                     <button type="button" class="btn" style="background:var(--pharma);" onclick="envoyerMessageChat()">Envoyer</button>
                                 </div>
                             </div>
@@ -226,28 +264,24 @@
                             <div id="pharma-auto-quote-box" style="margin:10px 0;"></div>
 
                             <div style="display:grid; grid-template-columns:2fr 1fr auto; gap:6px; margin-top:8px;">
-                                <input type="text" id="table-add-nom" placeholder="Médicament du devis">
+                                <input type="text" id="table-add-nom" placeholder="Médicament additionnel">
                                 <input type="number" id="table-add-prix" placeholder="Prix F">
                                 <button type="button" class="btn" style="background:var(--pharma);" onclick="ajouterMedicamentDansTable()">+</button>
                             </div>
 
-                            <label>Commentaire / Substitut / Motif :</label>
-                            <input type="text" id="pharma-comment-substitut" placeholder="Ex: Vendu sous ordonnance, en rupture ou substitut...">
+                            <label>Commentaire / Substitut :</label>
+                            <input type="text" id="pharma-comment-substitut" placeholder="Ex: En rupture, substitut proposé...">
 
                             <div style="display:flex; flex-direction:column; gap:10px; margin-top:14px;">
                                 <button type="button" class="btn" style="background:var(--pharma);" onclick="envoyerDevisAutomatiqueAuClient()">
                                     📤 Envoyer / Mettre à jour le devis au patient
                                 </button>
 
-                                <button type="button" class="btn btn-danger" onclick="rejeterOrdonnanceTable()">
-                                    🚫 Rejeter l'ordonnance (Signature / Cachet non visible)
-                                </button>
-
                                 <button type="button" id="btn-envoyer-colis-livreur" class="btn btn-courier" onclick="envoyerColisAuLivreur()">
                                     📦 Envoyer le colis au livreur
                                 </button>
 
-                                <button type="button" class="btn btn-neutral" onclick="fermerTableClient()">
+                                <button type="button" class="btn btn-danger" onclick="fermerTableClient()">
                                     🔒 Clôturer la Table
                                 </button>
                             </div>
@@ -297,7 +331,7 @@
                 <div class="card">
                     <h3>📂 Importation par Fiche CSV</h3>
                     <p style="font-size:0.8rem; color:var(--muted); margin-bottom:10px;">
-                        Sélectionnez votre fichier CSV et associez les colonnes souhaitées (les colonnes ignorées ne sont pas ajoutées).
+                        Sélectionnez votre fichier CSV et associez chaque colonne.
                     </p>
                     <input type="file" id="csv-file-input" accept=".csv" onchange="preparerMappingCSV(event)">
                     <div id="csv-mapping-container" class="csv-mapping-box">
@@ -333,10 +367,6 @@
                         <div><label>Quantité *</label><input type="number" id="new-prod-qte" placeholder="25"></div>
                     </div>
                     <label>Emplacement / Rayon</label><input type="text" id="new-prod-emp" placeholder="Rayon A1">
-                    <label style="display:flex; align-items:center; gap:8px; text-transform:none; cursor:pointer;">
-                        <input type="checkbox" id="new-prod-ordo" style="width:auto;">
-                        <span>Vendu sous ordonnance</span>
-                    </label>
                     <button type="button" class="btn btn-pharma" onclick="ajouterProduitManuelStock()">💾 Enregistrer le produit</button>
                 </div>
             </div>
@@ -357,9 +387,10 @@
     </main>
 </div>
 
+<!-- MODALE RESTOCK -->
 <div id="restock-modal" class="modal-overlay">
     <div class="modal-box">
-        <h3 style="color:var(--pharma-dark); margin-bottom:8px;">📦 Mettre à jour le Stock</h3>
+        <h3 style="color:var(--pharma-dark); margin-bottom:8px;">📦 Compléter le Stock</h3>
         <p id="restock-prod-info" style="font-size:0.84rem; color:var(--muted); margin-bottom:10px;"></p>
         <label>Quantité reçue à ajouter *</label>
         <input type="number" id="restock-qty-input" min="1" placeholder="Ex: 20">
@@ -379,14 +410,13 @@
     }
 
     let pharmacies = lireStorage('pf12_pharmacies', [
-        { nom: "Pharmacie Camp Guézo", quartier: "Cotonou Centre", ville: "Cotonou", lat: 6.3620, lng: 2.4210, tel: "01 66 53 93 35", id: "pharma_guezo", pass: "1234", enRegle: true, deGarde: true, bloque: false, modePaiement: "Mobile Money", statutPaiement: "À jour", revenuBoite: 0 }
+        { nom: "Pharmacie Camp Guézo", quartier: "Cotonou Centre", lat: 6.3620, lng: 2.4210, tel: "01 66 53 93 35", id: "pharma_guezo", pass: "1234", enRegle: true, deGarde: true, bloque: false, modePaiement: "Mobile Money", statutPaiement: "À jour", revenuBoite: 0 }
     ]);
     let demandesPharmacies = lireStorage('pf12_demandes_pha', []);
     let produitsStocks = lireStorage('pf12_stocks', [
-        { nom: "Artéméther 80mg", type: "Médicaments", prix: 3500, qte: 42, emplacement: "Rayon A1", sousOrdonnance: true },
-        { nom: "Paracétamol 1000mg", type: "Médicaments", prix: 1200, qte: 10, emplacement: "Rayon A2", sousOrdonnance: false },
-        { nom: "Amoxicilline 500mg", type: "Médicaments", prix: 1800, qte: 0, emplacement: "Rayon A3", sousOrdonnance: true },
-        { nom: "Huile de Karité Pure", type: "Huiles", prix: 2500, qte: 18, emplacement: "Rayon B1", sousOrdonnance: false }
+        { nom: "Artéméther 80mg", type: "Médicaments", prix: 3500, qte: 42, emplacement: "Rayon A1" },
+        { nom: "Paracétamol 1000mg", type: "Médicaments", prix: 1200, qte: 10, emplacement: "Rayon A2" },
+        { nom: "Huile de Karité Pure", type: "Huiles", prix: 2500, qte: 18, emplacement: "Rayon B1" }
     ]);
     let tablesClients = lireStorage('pf12_tables', []);
     let livreurs = lireStorage('pf12_livreurs', []);
@@ -516,6 +546,7 @@
         btnGarde.innerText = pha.deGarde ? "🌙 De Garde : OUI (Active)" : "🌙 De Garde : Non";
         btnGarde.style.background = pha.deGarde ? "#d97706" : "#334155";
 
+        // Filtrer les tables destinées à cette pharmacie
         const mesTables = tablesClients.filter(t => t.pharmaNom === pha.nom);
         document.getElementById('compteur-tables').innerText = mesTables.length;
         document.getElementById('nav-count-tables').innerText = mesTables.length;
@@ -547,13 +578,11 @@
         }
         grid.innerHTML = mesTables.map(t => {
             const classeCouleur = t.colisPretPourLivreur ? 'table-green' : (t.statut === 'jaune' ? 'table-jaune' : 'table-orange');
-            const etatTexte = t.ordonnanceRejetee
-                ? '🚫 Ordonnance rejetée'
-                : (t.colisPretPourLivreur ? '🛵 Colis envoyé au livreur' : (t.statut === 'jaune' ? '✅ Validé par client' : '⏳ Devis / Ordonnance à traiter'));
+            const etatTexte = t.colisPretPourLivreur ? '🛵 Colis envoyé au livreur' : (t.statut === 'jaune' ? '✅ Devis validé par client' : '⏳ Devis en attente client');
             return `
                 <div class="client-table-card ${classeCouleur}" onclick="entrerDansTable(${t.id})">
                     <strong>Table #${t.numeroTable} — ${t.clientNom}</strong><br>
-                    <small>${t.mode} • Code : <b>${t.codePin || '—'}</b></small><br>
+                    <small>${t.mode}</small><br>
                     <div style="margin-top:8px; font-size:0.78rem; font-weight:700;">${etatTexte}</div>
                 </div>
             `;
@@ -571,27 +600,18 @@
 
     function afficherDetailTable(t) {
         document.getElementById('detail-table-titre').innerText = `🖥️ Table #${t.numeroTable} — ${t.clientNom}`;
-        let pinHtml = t.codePin ? `<div style="background:#fef3c7; color:#92400e; padding:8px; border-radius:8px; font-weight:800; margin-bottom:8px;">🔑 Code Retrait Client : ${t.codePin}</div>` : '';
-        let photoHtml = t.photoOrdonnance
-            ? `<div style="margin-top:8px;"><b>📄 Ordonnance Photo :</b><br><img src="${t.photoOrdonnance}" style="max-width:100%; max-height:180px; border-radius:8px;"></div>`
-            : (t.fichierOrdonnance ? `<div style="margin-top:8px;"><b>📄 Fiche / Document :</b> ${t.fichierOrdonnance.name}</div>` : '');
-        let rejetHtml = t.ordonnanceRejetee
-            ? `<div style="background:#fee2e2; color:#991b1b; padding:8px; border-radius:8px; font-weight:700; margin-top:8px;">🚫 Rejetée : ${t.motifRejetOrdonnance || 'Signature ou cachet du prescripteur non visible'}</div>`
-            : '';
+        let pinHtml = t.codePin ? `<div style="background:#fef3c7; color:#92400e; padding:8px; border-radius:8px; font-weight:800; margin-bottom:8px;">🔑 PIN Retrait Client : ${t.codePin}</div>` : '';
+        let photoHtml = t.photoOrdonnance ? `<div style="margin-top:8px;"><b>📄 Ordonnance Photo :</b><br><img src="${t.photoOrdonnance}" style="max-width:100%; max-height:180px; border-radius:8px;"></div>` : '';
         let livHtml = '';
         if (t.colisPretPourLivreur) {
             const liv = livreurs.find(l => l.id === t.livreurEnChargeId);
             livHtml = `<div style="background:#dcfce7; color:#166534; padding:8px; border-radius:8px; font-weight:700; margin-top:8px;">🛵 Colis confié au livreur : ${liv ? liv.nom + ' (' + liv.tel + ')' : 'En cours d\'attribution'}</div>`;
         }
 
-        document.getElementById('detail-table-infos').innerHTML = `${pinHtml}<b>Client :</b> ${t.clientNom} (${t.clientTel})<br><b>Localisation :</b> ${t.adresse || 'Bénin'}<br><b>Mode :</b> ${t.mode}<br><b>Demande :</b> ${t.details || '—'}${photoHtml}${rejetHtml}${livHtml}`;
+        document.getElementById('detail-table-infos').innerHTML = `${pinHtml}<b>Client :</b> ${t.clientNom} (${t.clientTel})<br><b>Mode :</b> ${t.mode}<br><b>Demande :</b> ${t.details}${photoHtml}${livHtml}`;
 
         document.getElementById('pharma-chat-messages').innerHTML = (t.messages || []).map(m => `<div class="chat-msg ${m.auteur}"><b>${m.auteur} :</b> ${m.texte}</div>`).join('');
-        document.getElementById('pharma-auto-quote-box').innerHTML = (t.articlesProposes || []).map(a => {
-            const st = produitsStocks.find(s => s.nom.toLowerCase() === a.nom.toLowerCase());
-            const rupture = st ? (st.qte || 0) <= 0 : false;
-            return `<div style="padding:4px 0;">• ${a.nom} — <b>${(a.prix || 0).toLocaleString()} F</b> ${rupture ? '<span style="color:var(--danger);">(En rupture)</span>' : (a.choisi ? '✅' : '(non coché)')}</div>`;
-        }).join('');
+        document.getElementById('pharma-auto-quote-box').innerHTML = (t.articlesProposes || []).map(a => `<div style="padding:4px 0;">• ${a.nom} — <b>${a.prix.toLocaleString()} F</b> ${a.choisi ? '✅' : '(non retenu)'}</div>`).join('');
         document.getElementById('pharma-comment-substitut').value = t.commentaireSubstitut || '';
 
         const btnLiv = document.getElementById('btn-envoyer-colis-livreur');
@@ -622,8 +642,6 @@
         const nom = document.getElementById('table-add-nom').value.trim();
         const prix = parseInt(document.getElementById('table-add-prix').value, 10);
         if (!t || !nom || isNaN(prix)) { alert("Remplissez le nom et le prix."); return; }
-        t.ordonnanceRejetee = false;
-        t.statut = 'orange';
         t.articlesProposes.push({ id: Date.now(), nom, prix, enStock: true, choisi: true });
         ecrireStorage('pf12_tables', tablesClients);
         document.getElementById('table-add-nom').value = '';
@@ -631,33 +649,11 @@
         afficherDetailTable(t);
     }
 
-    function rejeterOrdonnanceTable() {
-        const t = tablesClients.find(x => x.id === tableSelectionneeId);
-        if (!t) return;
-        const motif = (document.getElementById('pharma-comment-substitut').value || '').trim() || "Signature ou cachet du prescripteur non visible.";
-        t.ordonnanceRejetee = true;
-        t.motifRejetOrdonnance = motif;
-        t.messages.push({
-            auteur: 'pharma',
-            texte: `🚫 Ordonnance rejetée : ${motif}`,
-            heure: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})
-        });
-        ecrireStorage('pf12_tables', tablesClients);
-        afficherDetailTable(t);
-        alert("🚫 Ordonnance rejetée et motif transmis au patient.");
-    }
-
     function envoyerDevisAutomatiqueAuClient() {
         const t = tablesClients.find(x => x.id === tableSelectionneeId);
         if (!t) return;
-        t.ordonnanceRejetee = false;
-        t.statut = 'orange';
         t.commentaireSubstitut = document.getElementById('pharma-comment-substitut').value.trim();
-        t.messages.push({
-            auteur: 'pharma',
-            texte: `💲 Devis envoyé par la pharmacie : veuillez cocher et valider vos articles.${t.commentaireSubstitut ? ' Note : ' + t.commentaireSubstitut : ''}`,
-            heure: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})
-        });
+        t.messages.push({ auteur: 'pharma', texte: `💲 Devis mis à jour par la pharmacie.${t.commentaireSubstitut ? ' Note : ' + t.commentaireSubstitut : ''}`, heure: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) });
         ecrireStorage('pf12_tables', tablesClients);
         afficherDetailTable(t);
         alert("📤 Devis envoyé au patient !");
@@ -667,7 +663,7 @@
         const t = tablesClients.find(x => x.id === tableSelectionneeId);
         if (!t) return;
         if (!t.isLivraison) {
-            alert("Cette commande est un retrait sur place (Code), pas une livraison.");
+            alert("Cette commande est un retrait sur place (PIN), pas une livraison.");
             return;
         }
         livreurs = lireStorage('pf12_livreurs', []);
@@ -696,6 +692,7 @@
         retourVueGlobaleTables();
     }
 
+    // Stocks & CSV
     function filtrerInventaireStock() {
         const query = (document.getElementById('search-stock-input')?.value || '').toLowerCase();
         const typeF = document.getElementById('filter-type-select')?.value || '';
@@ -711,13 +708,10 @@
         }
         tbody.innerHTML = filtres.map(p => `
             <tr>
-                <td>
-                    <strong>${p.nom}</strong> ${p.sousOrdonnance ? '<span class="badge badge-garde">Ordonnance</span>' : ''}<br>
-                    <small style="color:var(--muted);">${p.emplacement || ''}</small>
-                </td>
+                <td><strong>${p.nom}</strong><br><small style="color:var(--muted);">${p.emplacement || ''}</small></td>
                 <td><span class="badge badge-blue">${p.type}</span></td>
                 <td><b>${p.prix.toLocaleString()} F</b></td>
-                <td><span class="badge ${p.qte > 0 ? 'badge-ok' : 'badge-danger'}">${p.qte > 0 ? p.qte : 'En rupture (0)'}</span></td>
+                <td><span class="badge ${p.qte > 0 ? 'badge-ok' : 'badge-danger'}">${p.qte}</span></td>
                 <td><button type="button" class="btn btn-neutral" style="padding:6px 10px; font-size:0.75rem;" onclick="ouvrirModaleRestock(${p.originalIndex})">+ Stock</button></td>
             </tr>
         `).join('');
@@ -753,7 +747,7 @@
             if (!lignes.length) return;
             rawCSVLines = lignes;
             rawCSVHeaders = lignes[0].split(/,|;/).map(h => h.trim());
-            const optionsHtml = `<option value="-1">-- Ignorer (ne pas afficher) --</option>` + rawCSVHeaders.map((h, idx) => `<option value="${idx}">Colonne ${idx + 1} : ${h}</option>`).join('');
+            const optionsHtml = `<option value="-1">-- Ignorer --</option>` + rawCSVHeaders.map((h, idx) => `<option value="${idx}">Colonne ${idx + 1} : ${h}</option>`).join('');
             ['map-col-nom', 'map-col-type', 'map-col-prix', 'map-col-qte', 'map-col-emplacement'].forEach(id => document.getElementById(id).innerHTML = optionsHtml);
 
             let previewHtml = `<tr>${rawCSVHeaders.map(h => `<th>${h}</th>`).join('')}</tr>`;
@@ -772,7 +766,7 @@
         const cPrix = parseInt(document.getElementById('map-col-prix').value, 10);
         const cQte = parseInt(document.getElementById('map-col-qte').value, 10);
         const cEmp = parseInt(document.getElementById('map-col-emplacement').value, 10);
-        if (cNom === -1) { alert("Sélectionnez au moins la colonne Nom Produit."); return; }
+        if (cNom === -1) { alert("Sélectionnez au moins la colonne Nom."); return; }
 
         let ajoutes = 0;
         for (let i = 1; i < rawCSVLines.length; i++) {
@@ -784,8 +778,7 @@
                 type: (cType >= 0 && cols[cType]) ? cols[cType] : "Médicaments",
                 prix: (cPrix >= 0 && cols[cPrix]) ? (parseInt(cols[cPrix].replace(/\D/g, ''), 10) || 0) : 0,
                 qte: (cQte >= 0 && cols[cQte]) ? (parseInt(cols[cQte].replace(/\D/g, ''), 10) || 0) : 0,
-                emplacement: (cEmp >= 0 && cols[cEmp]) ? cols[cEmp] : "—",
-                sousOrdonnance: false
+                emplacement: (cEmp >= 0 && cols[cEmp]) ? cols[cEmp] : "—"
             });
             ajoutes++;
         }
@@ -801,14 +794,12 @@
         const prix = parseInt(document.getElementById('new-prod-prix').value, 10);
         const qte = parseInt(document.getElementById('new-prod-qte').value, 10);
         const emplacement = document.getElementById('new-prod-emp').value.trim() || 'Rayon Principal';
-        const sousOrdonnance = !!document.getElementById('new-prod-ordo').checked;
         if (!nom || isNaN(prix)) { alert("Indiquez le nom et le prix."); return; }
-        produitsStocks.push({ nom, type, prix, qte: isNaN(qte) ? 0 : qte, emplacement, sousOrdonnance });
+        produitsStocks.push({ nom, type, prix, qte: isNaN(qte) ? 0 : qte, emplacement });
         ecrireStorage('pf12_stocks', produitsStocks);
         document.getElementById('new-prod-nom').value = '';
         document.getElementById('new-prod-prix').value = '';
         document.getElementById('new-prod-qte').value = '';
-        document.getElementById('new-prod-ordo').checked = false;
         filtrerInventaireStock();
         alert("✅ Produit ajouté !");
     }
